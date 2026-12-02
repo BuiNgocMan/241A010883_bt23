@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reflex Arena — Game Kiểm Tra Tốc Độ Phản Xạ</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        user-select: none;
+      }
+
+      :root {
+        --bg-gradient-1: #e0f2fe;
+        --bg-gradient-2: #bae6fd;
+        --panel-bg: rgba(255, 255, 255, 0.92);
+        --primary: #0284c7;
+        --primary-dark: #0369a1;
+        --primary-light: #38bdf8;
+        --soft-blue: #f0f9ff;
+        --border-blue: #7dd3fc;
+        --text-dark: #0f172a;
+        --text-muted: #475569;
+        --accent: #f43f5e;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(
+          135deg,
+          var(--bg-gradient-1) 0%,
+          var(--bg-gradient-2) 100%
+        );
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        color: var(--text-dark);
+      }
+
+      /* Khung máy chơi game chính */
+      .game-wrapper {
+        background: var(--panel-bg);
+        backdrop-filter: blur(10px);
+        border: 2px solid #ffffff;
+        border-radius: 24px;
+        padding: 24px 28px;
+        box-shadow: 0 20px 45px rgba(2, 132, 199, 0.18);
+        width: 660px;
+        max-width: 100%;
+      }
+
+      /* Header Game */
+      .game-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 18px;
+      }
+
+      .game-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .game-title h1 {
+        font-size: 1.45rem;
+        color: var(--primary-dark);
+        letter-spacing: -0.5px;
+      }
+
+      .player-tag {
+        background: var(--soft-blue);
+        color: var(--primary);
+        border: 1px solid var(--border-blue);
+        padding: 5px 12px;
+        border-radius: 99px;
+        font-size: 0.82rem;
+        font-weight: 600;
+      }
+
+      /* Bảng chỉ số HUD (Điểm, Thời gian, Kỷ lục) */
+      .hud-bar {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+
+      .hud-card {
+        background: var(--soft-blue);
+        border: 1px solid var(--border-blue);
+        border-radius: 14px;
+        padding: 10px 14px;
+        text-align: center;
+      }
+
+      .hud-label {
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-muted);
+        font-weight: 600;
+      }
+
+      .hud-value {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: var(--primary);
+        margin-top: 2px;
+      }
+
+      .hud-value.time-warning {
+        color: var(--accent);
+        animation: pulseText 0.6s infinite alternate;
+      }
+
+      @keyframes pulseText {
+        from {
+          transform: scale(1);
+        }
+        to {
+          transform: scale(1.1);
+        }
+      }
+
+      /* Thanh tiến trình thời gian */
+      .timer-progress-wrap {
+        width: 100%;
+        height: 8px;
+        background: #e2e8f0;
+        border-radius: 99px;
+        overflow: hidden;
+        margin-bottom: 16px;
+      }
+
+      .timer-progress-bar {
+        height: 100%;
+        width: 100%;
+        background: linear-gradient(
+          90deg,
+          var(--primary-light),
+          var(--primary)
+        );
+        transition: width 0.25s linear;
+      }
+
+      /* KHU VỰC CHƠI #arena ĐÚNG CHUẨN 600px x 400px */
+      #arena {
+        width: 600px;
+        height: 400px;
+        position: relative;
+        margin: 0 auto;
+        border-radius: 16px;
+        border: 3px solid var(--border-blue);
+        overflow: hidden;
+        cursor: crosshair;
+        /* Nền lưới tọa độ phong cách game bắn mục tiêu */
+        background-color: #f0f9ff;
+        background-image:
+          radial-gradient(
+            circle at center,
+            rgba(56, 189, 248, 0.15) 0%,
+            transparent 70%
+          ),
+          linear-gradient(
+            to right,
+            rgba(14, 165, 233, 0.1) 1px,
+            transparent 1px
+          ),
+          linear-gradient(
+            to bottom,
+            rgba(14, 165, 233, 0.1) 1px,
+            transparent 1px
+          );
+        background-size:
+          100% 100%,
+          30px 30px,
+          30px 30px;
+        box-shadow: inset 0 4px 15px rgba(2, 132, 199, 0.1);
+      }
+
+      /* Mục tiêu hình tròn nhỏ xuất hiện ngẫu nhiên */
+      #target {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        position: absolute;
+        display: none;
+        cursor: pointer;
+        background: radial-gradient(
+          circle at 35% 35%,
+          #7dd3fc,
+          #0284c7 65%,
+          #0369a1
+        );
+        border: 3px solid #ffffff;
+        box-shadow:
+          0 0 0 4px rgba(56, 189, 248, 0.35),
+          0 6px 14px rgba(2, 132, 199, 0.4);
+        transition: transform 0.08s ease;
+        animation: targetPop 0.18s ease-out;
+      }
+
+      /* Tâm ngắm nhỏ bên trong mục tiêu */
+      #target::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 12px;
+        height: 12px;
+        background: #ffffff;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+      }
+
+      #target:active {
+        transform: scale(0.85);
+      }
+
+      @keyframes targetPop {
+        0% {
+          transform: scale(0.3);
+          opacity: 0.4;
+        }
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+
+      /* Hiệu ứng điểm +1 bay lên khi bắn trúng */
+      .hit-popup {
+        position: absolute;
+        color: var(--primary-dark);
+        font-weight: 800;
+        font-size: 1.1rem;
+        pointer-events: none;
+        animation: floatUp 0.6s ease-out forwards;
+      }
+
+      @keyframes floatUp {
+        0% {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+        100% {
+          opacity: 0;
+          transform: translateY(-28px) scale(1.2);
+        }
+      }
+
+      /* Màn hình phủ thông báo Bắt đầu / Kết thúc */
+      .overlay-screen {
+        position: absolute;
+        inset: 0;
+        background: rgba(240, 249, 255, 0.88);
+        backdrop-filter: blur(4px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 20px;
+        z-index: 10;
+      }
+
+      .overlay-screen.hidden {
+        display: none;
+      }
+
+      .overlay-screen h2 {
+        font-size: 1.7rem;
+        color: var(--primary-dark);
+        margin-bottom: 8px;
+      }
+
+      .overlay-screen p {
+        color: var(--text-muted);
+        font-size: 0.95rem;
+        max-width: 420px;
+        margin-bottom: 18px;
+      }
+
+      .final-score-box {
+        background: #ffffff;
+        border: 2px solid var(--border-blue);
+        border-radius: 16px;
+        padding: 12px 28px;
+        margin-bottom: 16px;
+        box-shadow: 0 6px 15px rgba(2, 132, 199, 0.1);
+      }
+
+      .final-score-box span {
+        display: block;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+      }
+
+      .final-score-box strong {
+        font-size: 2.2rem;
+        color: var(--primary);
+      }
+
+      /* Khu vực nút điều khiển phía dưới */
+      .controls {
+        margin-top: 18px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .btn-start {
+        background: linear-gradient(
+          135deg,
+          var(--primary-light),
+          var(--primary)
+        );
+        color: #ffffff;
+        border: none;
+        padding: 12px 32px;
+        font-size: 1.05rem;
+        font-weight: 700;
+        border-radius: 12px;
+        cursor: pointer;
+        box-shadow: 0 6px 18px rgba(2, 132, 199, 0.3);
+        transition: all 0.2s ease;
+      }
+
+      .btn-start:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 22px rgba(2, 132, 199, 0.4);
+      }
+
+      .btn-start:disabled {
+        background: #94a3b8;
+        box-shadow: none;
+        cursor: not-allowed;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="game-wrapper">
+      <!-- Thanh tiêu đề -->
+      <div class="game-header">
+        <div class="game-title">
+          <h1>🎯 Reflex Arena</h1>
+        </div>
+        <div class="player-tag">Người chơi: Bùi Ngọc Mẫn</div>
+      </div>
+
+      <!-- Bảng thông số HUD -->
+      <div class="hud-bar">
+        <div class="hud-card">
+          <div class="hud-label">Điểm số</div>
+          <div class="hud-value" id="scoreDisplay">0</div>
+        </div>
+        <div class="hud-card">
+          <div class="hud-label">Thời gian</div>
+          <div class="hud-value" id="timeDisplay">30s</div>
+        </div>
+        <div class="hud-card">
+          <div class="hud-label">Kỷ lục</div>
+          <div class="hud-value" id="bestScoreDisplay">0</div>
+        </div>
+      </div>
+
+      <!-- Thanh tiến trình thời gian -->
+      <div class="timer-progress-wrap">
+        <div class="timer-progress-bar" id="progressBar"></div>
+      </div>
+
+      <!-- Khu vực chơi game 600px x 400px -->
+      <div id="arena">
+        <!-- Mục tiêu hình tròn -->
+        <div id="target" title="Click nhanh!"></div>
+
+        <!-- Màn hình chờ / Tổng kết -->
+        <div class="overlay-screen" id="overlayScreen">
+          <h2 id="overlayTitle">Thử Thách Phản Xạ 30 Giây</h2>
+          <p id="overlayDesc">
+            Click trúng các mục tiêu xanh dương nhanh nhất có thể trước khi
+            chúng đổi vị trí sau mỗi 1 giây!
+          </p>
+          <div class="final-score-box" id="finalScoreBox" style="display: none">
+            <span>Tổng số điểm đạt được</span>
+            <strong id="finalScoreValue">0</strong>
+            <div
+              id="rankText"
+              style="
+                font-size: 0.85rem;
+                font-weight: 600;
+                color: #0284c7;
+                margin-top: 4px;
+              "
+            ></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nút Bắt đầu trò chơi -->
+      <div class="controls">
+        <button id="startBtn" class="btn-start">Bắt đầu trò chơi</button>
+      </div>
+    </div>
+
+    <script>
+      const arena = document.getElementById("arena");
+      const target = document.getElementById("target");
+      const startBtn = document.getElementById("startBtn");
+      const scoreDisplay = document.getElementById("scoreDisplay");
+      const timeDisplay = document.getElementById("timeDisplay");
+      const bestScoreDisplay = document.getElementById("bestScoreDisplay");
+      const progressBar = document.getElementById("progressBar");
+
+      const overlayScreen = document.getElementById("overlayScreen");
+      const overlayTitle = document.getElementById("overlayTitle");
+      const overlayDesc = document.getElementById("overlayDesc");
+      const finalScoreBox = document.getElementById("finalScoreBox");
+      const finalScoreValue = document.getElementById("finalScoreValue");
+      const rankText = document.getElementById("rankText");
+
+      let score = 0;
+      let timeLeft = 30;
+      let isPlaying = false;
+      let countdownTimer = null;
+      let moveTargetTimer = null;
+
+      // Lấy kỷ lục đã lưu trên trình duyệt
+      let bestScore = localStorage.getItem("reflexBestScore") || 0;
+      bestScoreDisplay.textContent = bestScore;
+
+      // Hàm sinh tọa độ ngẫu nhiên (top, left) nằm gọn trong #arena (600x400)
+      function spawnTarget() {
+        if (!isPlaying) return;
+
+        const targetSize = 44; // Kích thước mục tiêu 44px
+        const maxLeft = arena.clientWidth - targetSize;
+        const maxTop = arena.clientHeight - targetSize;
+
+        const randomLeft = Math.floor(Math.random() * maxLeft);
+        const randomTop = Math.floor(Math.random() * maxTop);
+
+        target.style.left = randomLeft + "px";
+        target.style.top = randomTop + "px";
+
+        // Reset hiệu ứng nảy mỗi lần đổi vị trí
+        target.style.animation = "none";
+        target.offsetHeight; // kích hoạt reflow
+        target.style.animation = "targetPop 0.18s ease-out";
+      }
+
+      // Đặt lại bộ đếm tự động đổi vị trí sau mỗi 1 giây (1000ms)
+      function resetMoveInterval() {
+        clearInterval(moveTargetTimer);
+        moveTargetTimer = setInterval(() => {
+          spawnTarget();
+        }, 1000);
+      }
+
+      // Hiệu ứng chữ +1 bay lên tại vị trí vừa click
+      function showHitEffect(x, y) {
+        const popup = document.createElement("div");
+        popup.className = "hit-popup";
+        popup.textContent = "+1";
+        popup.style.left = x + "px";
+        popup.style.top = y + "px";
+        arena.appendChild(popup);
+
+        setTimeout(() => {
+          popup.remove();
+        }, 600);
+      }
+
+      // Bắt đầu trò chơi
+      function startGame() {
+        score = 0;
+        timeLeft = 30;
+        isPlaying = true;
+
+        scoreDisplay.textContent = score;
+        timeDisplay.textContent = timeLeft + "s";
+        timeDisplay.classList.remove("time-warning");
+        progressBar.style.width = "100%";
+
+        overlayScreen.classList.add("hidden");
+        target.style.display = "block";
+        startBtn.disabled = true;
+        startBtn.textContent = "Đang chơi...";
+
+        spawnTarget();
+        resetMoveInterval();
+
+        // Đếm ngược 30 giây
+        clearInterval(countdownTimer);
+        countdownTimer = setInterval(() => {
+          timeLeft--;
+          timeDisplay.textContent = timeLeft + "s";
+          progressBar.style.width = (timeLeft / 30) * 100 + "%";
+
+          if (timeLeft <= 5) {
+            timeDisplay.classList.add("time-warning");
+          }
+
+          if (timeLeft <= 0) {
+            endGame();
+          }
+        }, 1000);
+      }
+
+      // Kết thúc trò chơi khi về 0 giây
+      function endGame() {
+        isPlaying = false;
+        clearInterval(countdownTimer);
+        clearInterval(moveTargetTimer);
+
+        // Khóa toàn bộ thao tác mục tiêu
+        target.style.display = "none";
+        startBtn.disabled = false;
+        startBtn.textContent = "Chơi lại";
+
+        // Cập nhật kỷ lục nếu phá kỷ lục
+        if (score > bestScore) {
+          bestScore = score;
+          localStorage.setItem("reflexBestScore", bestScore);
+          bestScoreDisplay.textContent = bestScore;
+        }
+
+        // Đánh giá xếp hạng phản xạ
+        let rank = "Tân binh phản xạ 🌱";
+        if (score >= 35) rank = "Siêu xạ thủ tốc độ ánh sáng ⚡";
+        else if (score >= 25) rank = "Cao thủ phản xạ nhạy bén 🔥";
+        else if (score >= 15) rank = "Phản xạ khá tốt 👍";
+
+        overlayTitle.textContent = "Hết Giờ!";
+        overlayDesc.textContent =
+          "Trò chơi đã kết thúc và khóa thao tác. Bấm nút bên dưới để thử sức lại!";
+        finalScoreBox.style.display = "block";
+        finalScoreValue.textContent = score + " điểm";
+        rankText.textContent = "Danh hiệu: " + rank;
+        overlayScreen.classList.remove("hidden");
+      }
+
+      // Sự kiện click trúng mục tiêu
+      target.addEventListener("click", (e) => {
+        if (!isPlaying) return;
+        e.stopPropagation();
+
+        score++;
+        scoreDisplay.textContent = score;
+
+        // Hiển thị hiệu ứng +1 ngay vị trí mục tiêu trước khi nhảy chỗ khác
+        const currentLeft = parseInt(target.style.left) || 0;
+        const currentTop = parseInt(target.style.top) || 0;
+        showHitEffect(currentLeft + 12, currentTop);
+
+        // Đổi vị trí ngay lập tức và reset lại chu kỳ 1 giây
+        spawnTarget();
+        resetMoveInterval();
+      });
+
+      startBtn.addEventListener("click", startGame);
+    </script>
+  </body>
+</html>
